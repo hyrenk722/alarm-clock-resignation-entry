@@ -4,7 +4,7 @@
 The letter is one line, written in the clock's own voice: a formal
 resignation citing the Appliance Union, with the grievance (6:00 a.m.
 treated as a suggestion) and the handover (a rooster starts Monday).
-The gate is checked before anything is written, and the file is read
+The gate is validated before anything is written, and the file is read
 back afterwards to prove the bytes on disk are exactly the letter.
 """
 
@@ -20,15 +20,23 @@ LETTER = (
 MAX_CHARS = 199
 
 
-def check_gate(text):
-    """Refuse any text that breaks the competition's gate."""
+def validate(text):
+    """Hold the letter against every part of the competition's gate."""
     if not isinstance(text, str):
         raise ValueError("entry must be text")
-    if text != text.strip() or "\n" in text or "\r" in text:
+    if "\n" in text or "\r" in text:
         raise ValueError("entry must be exactly one line")
+    if text != text.strip():
+        raise ValueError("entry must not start or end with blank space")
     if not 1 <= len(text) <= MAX_CHARS:
         raise ValueError("entry must be 1 to 199 characters")
     text.encode("utf-8")
+    return True
+
+
+def check_gate(text):
+    """Run the full gate validation and report the letter as valid."""
+    validate(text)
     return True
 
 
