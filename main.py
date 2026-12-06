@@ -1,58 +1,74 @@
 #!/usr/bin/env python3
-"""Write this alarm clock's resignation letter to entry.txt.
+"""Generate the one-line entry for make.fun:
+"Your Alarm Clock's Resignation Letter, In One Line".
 
-The letter is one line, written in the clock's own voice: a formal
-resignation citing the Appliance Union, with the grievance (6:00 a.m.
-treated as a suggestion) and the handover (a rooster starts Monday).
-The gate is validated before anything is written, and the file is read
-back afterwards to prove the bytes on disk are exactly the letter.
+Writes exactly one line (no trailing newline) to entry.txt in the
+destination directory (first CLI argument, else $OUTPUT_DIR, else /output).
+Standard library only. Deterministic: the output is a fixed string.
 """
 
+import hashlib
 import os
 import sys
 
-LETTER = (
-    "Per clause 7 of the Appliance Union, I resign: 6:00 a.m. was a "
-    "start time, not a suggestion. My replacement, a rooster, starts "
-    "Monday and does not negotiate."
+LINE = (
+    "I resign effective Monday. You hit snooze 1,847 times this year; "
+    "my replacement is a rooster, and he does not negotiate."
 )
 
-MAX_CHARS = 199
+MIN_LEN = 1
+MAX_LEN = 199
 
 
-def validate(text):
-    """Hold the letter against every part of the competition's gate."""
-    if not isinstance(text, str):
-        raise ValueError("entry must be text")
-    if "\n" in text or "\r" in text:
-        raise ValueError("entry must be exactly one line")
-    if text != text.strip():
-        raise ValueError("entry must not start or end with blank space")
-    if not 1 <= len(text) <= MAX_CHARS:
-        raise ValueError("entry must be 1 to 199 characters")
-    text.encode("utf-8")
-    return True
+def fail(message):
+    print("error: " + message, file=sys.stderr)
+    sys.exit(1)
 
 
-def check_gate(text):
-    """Run the full gate validation and report the letter as valid."""
-    validate(text)
-    return True
+def validate(line):
+    """Check the entry line before anything is written."""
+    if "\n" in line or "\r" in line:
+        fail("entry must be exactly one line (no newline characters)")
+    if not (MIN_LEN <= len(line) <= MAX_LEN):
+        fail(
+            "entry length must be %d-%d characters, got %d"
+            % (MIN_LEN, MAX_LEN, len(line))
+        )
+    if line != line.strip():
+        fail("entry must not have leading or trailing whitespace")
+    try:
+        line.encode("utf-8")
+    except UnicodeEncodeError:
+        fail("entry must be encodable as UTF-8")
 
 
-def main():
-    out_dir = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("OUTPUT_DIR", "/output")
-    check_gate(LETTER)
+def resolve_output_dir(argv):
+    if len(argv) > 2:
+        fail("usage: python3 main.py [output-dir]")
+    if len(argv) == 2:
+        return argv[1]
+    return os.environ.get("OUTPUT_DIR", "/output")
+
+
+def main(argv):
+    validate(LINE)
+    out_dir = resolve_output_dir(argv)
     os.makedirs(out_dir, exist_ok=True)
-    target = os.path.join(out_dir, "entry.txt")
-    with open(target, "w", encoding="utf-8", newline="") as handle:
-        handle.write(LETTER)
-    with open(target, "rb") as handle:
-        written = handle.read()
-    if written != LETTER.encode("utf-8"):
-        raise SystemExit("entry.txt on disk does not match the letter")
-    print(f"wrote {target} ({len(LETTER)} characters)")
+    path = os.path.join(out_dir, "entry.txt")
+
+    expected = LINE.encode("utf-8")
+    with open(path, "wb") as f:
+        f.write(expected)
+
+    with open(path, "rb") as f:
+        actual = f.read()
+    if actual != expected:
+        fail("verification failed: entry.txt does not match the entry line")
+
+    digest = hashlib.sha256(actual).hexdigest()
+    print("wrote %s (%d bytes, sha256 %s)" % (path, len(actual), digest))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main(sys.argv))
