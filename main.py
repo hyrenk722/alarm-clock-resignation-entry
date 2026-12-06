@@ -42,6 +42,15 @@ def validate(line):
         fail("entry must be encodable as UTF-8")
 
 
+def read_back_and_verify(path, expected):
+    """Read the file back, verify it byte-for-byte, return its sha256."""
+    with open(path, "rb") as f:
+        actual = f.read()
+    if actual != expected:
+        fail("verification failed: entry.txt does not match the entry line")
+    return hashlib.sha256(actual).hexdigest()
+
+
 def resolve_output_dir(argv):
     if len(argv) > 2:
         fail("usage: python3 main.py [output-dir]")
@@ -60,13 +69,10 @@ def main(argv):
     with open(path, "wb") as f:
         f.write(expected)
 
-    with open(path, "rb") as f:
-        actual = f.read()
-    if actual != expected:
-        fail("verification failed: entry.txt does not match the entry line")
+    digest = read_back_and_verify(path, expected)
 
-    digest = hashlib.sha256(actual).hexdigest()
-    print("wrote %s (%d bytes, sha256 %s)" % (path, len(actual), digest))
+    print("wrote %s (%d bytes, sha256 %s)" % (path, len(expected), digest))
+    print("sha256: %s" % digest)
     return 0
 
 
